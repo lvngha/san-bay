@@ -1,0 +1,856 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Hành trình cất cánh của hàng không Việt Nam - Interactive eMagazine</title>
+    
+    <!-- Premium Fonts Combined -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Playfair+Display:ital,wght@0,400;0,600;0,700;0,800;0,900;1,400;1,600&family=Oswald:wght@300;400;500;700&display=swap" rel="stylesheet">
+    
+    <!-- Libraries -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/gsap.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollTrigger.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.2/ScrollToPlugin.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/topojson@3"></script>
+
+    <!-- Fix Safari Reload Bug -->
+    <script>
+        if ('scrollRestoration' in history) {
+            history.scrollRestoration = 'manual';
+        }
+        
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        cafef: '#C90000',
+                        dark: '#0a0a0a',
+                        'light-bg': '#f8fafc',
+                        'dark-bg': '#050505',
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        serif: ['Playfair Display', 'serif'],
+                        condensed: ['Oswald', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        /* GLOBAL */
+        :root { --color-cafef: #C90000; }
+        body {
+            margin: 0; padding: 0;
+            background-color: #0a0a0a;
+            color: #111;
+            overflow-x: hidden;
+            overscroll-behavior-y: none;
+            -webkit-font-smoothing: antialiased;
+        }
+        ::-webkit-scrollbar { display: none; }
+        
+        /* -- SECTION 1: TIMELINE -- */
+        .drop-cap::first-letter {
+            font-family: 'Playfair Display', serif; font-size: 4.5rem; font-weight: 900;
+            float: left; line-height: 0.8; padding-right: 0.75rem; padding-top: 0.5rem; color: #C90000;
+        }
+        .year-watermark {
+            position: absolute; font-family: 'Inter', sans-serif; font-weight: 900;
+            font-size: 35vw; line-height: 0.8; letter-spacing: -0.05em; color: rgba(0, 0, 0, 0.03);
+            z-index: 0; pointer-events: none; top: 50%; transform: translateY(-50%); white-space: nowrap;
+        }
+        .img-editorial { object-fit: cover; width: 100%; height: 100%; transition: transform 0.5s ease; }
+        .bw-filter { filter: grayscale(100%) contrast(1.1) sepia(20%); }
+        .color-pop { filter: contrast(1.05) saturate(1.1); }
+        #scrolly-container-1 { height: 100vh; width: 100vw; overflow: hidden; position: relative; }
+        #horizontal-track { display: flex; height: 100%; width: max-content; }
+        .panel { height: 100vh; width: 100vw; flex-shrink: 0; position: relative; overflow: hidden; }
+        
+        #timeline-nav {
+            position: absolute; bottom: 0; left: 0; width: 100%; z-index: 100; padding: 2rem 0 1.5rem 0;
+            background: linear-gradient(to top, rgba(255,255,255,1) 0%, rgba(255,255,255,0.8) 70%, transparent 100%);
+            transition: background 0.5s ease;
+        }
+        .dark-theme #timeline-nav { background: linear-gradient(to top, rgba(10,10,10,1) 0%, rgba(10,10,10,0.8) 70%, transparent 100%); }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background-color: #ccc; transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); cursor: pointer; position: relative; }
+        .dot::after { content: ''; position: absolute; top: -10px; left: -10px; right: -10px; bottom: -10px; }
+        .dot.active { transform: scale(1.5); background-color: #C90000; box-shadow: 0 0 10px rgba(201,0,0,0.5); }
+        .nav-label { position: absolute; top: -25px; left: 50%; transform: translateX(-50%); font-family: 'Oswald', sans-serif; font-size: 0.85rem; font-weight: 500; color: #888; opacity: 0; transition: all 0.3s ease; }
+        .dot.active .nav-label { opacity: 1; color: #C90000; font-weight: 700; transform: translate(-50%, -5px); }
+        .dark-theme .nav-label { color: #fff; }
+        .dark-theme .dot { background-color: #444; }
+        .dark-theme .dot.active { background-color: #C90000; }
+        .reveal-item { opacity: 0; transform: translateY(40px); }
+        .reveal-img { opacity: 0; transform: scale(1.05); }
+
+        /* -- SECTION 2: MAP -- */
+        #map-section { width: 100vw; height: 100vh; position: relative; background-color: #0a0a0a; }
+        #map-container { width: 100%; height: 100%; display: flex; justify-content: center; align-items: center; position: relative; }
+        #map-container svg { width: 100%; height: 100%; cursor: default; filter: drop-shadow(0px 15px 30px rgba(0,0,0,0.4)); }
+        .province-path { fill: #1e1e1e; stroke: #333333; stroke-width: 0.5px; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+        .island-label { font-size: 11px; fill: #555555; opacity: 0.7; font-weight: 500; pointer-events: none; letter-spacing: 1px; text-shadow: none; font-family: 'Inter', sans-serif;}
+        .airport { cursor: pointer; pointer-events: auto; }
+        .marker-shape { transition: transform 0.2s ease; }
+        .radar-intl .core { fill: #00d4ff; stroke: #0a0a0a; stroke-width: 1px; } 
+        .radar-dom .core { fill: #C90000; stroke: #0a0a0a; stroke-width: 1px; }
+        .airport:hover .marker-shape { transform: scale(1.2); }
+        .ring { fill: none; stroke-width: 1px; opacity: 0; }
+        .radar-intl .ring { stroke: #00d4ff; }
+        .radar-dom .ring { stroke: #C90000; }
+        .ring-1 { animation: radar-wave 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite; }
+        .ring-2 { animation: radar-wave 3s cubic-bezier(0.25, 0.46, 0.45, 0.94) infinite 1.5s; }
+        @keyframes radar-wave { 0% { transform: scale(1); opacity: 0.5; } 100% { transform: scale(3.5); opacity: 0; } }
+        #info-panel { position: absolute; top: 24px; right: 24px; width: 320px; background: rgba(20, 20, 20, 0.85); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255, 255, 255, 0.05); box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3); border-radius: 16px; padding: 24px; z-index: 2000; color: #fff; font-family: 'Inter', sans-serif; }
+        #info-placeholder { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 150px; color: #666; text-align: center; font-size: 13px; font-weight: 500; }
+        #info-placeholder svg { width: 32px; height: 32px; margin-bottom: 12px; fill: #444; }
+        #info-content { display: none; }
+        .panel-header { margin-bottom: 20px; }
+        .panel-title { font-size: 18px; font-weight: 700; color: #fff; line-height: 1.3; margin-bottom: 10px; }
+        .panel-tags { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+        .badge { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; padding: 4px 8px; border-radius: 4px; }
+        .badge.intl { background-color: rgba(0, 212, 255, 0.1); color: #00d4ff; border: 1px solid rgba(0, 212, 255, 0.2); }
+        .badge.dom { background-color: rgba(201, 0, 0, 0.1); color: #ff4d4d; border: 1px solid rgba(201, 0, 0, 0.2); }
+        .panel-prov { font-size: 13px; color: #888; font-weight: 500; }
+        .panel-stats { display: flex; flex-direction: column; gap: 14px; border-top: 1px solid rgba(255,255,255,0.1); padding-top: 16px; }
+        .stat-item { display: flex; flex-direction: column; gap: 2px; }
+        .stat-label { font-size: 11px; color: #666; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .stat-val { font-size: 14px; color: #ddd; font-weight: 500; }
+        #map-legend { position: absolute; bottom: 24px; right: 24px; background: rgba(20, 20, 20, 0.85); padding: 12px 16px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.05); pointer-events: none; z-index: 1000; font-family: 'Inter', sans-serif; }
+        .legend-item { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+        .legend-item:last-child { margin-bottom: 0; }
+        .legend-icon { width: 12px; height: 12px; border-radius: 50%; display: inline-block; }
+        .legend-icon.intl { background-color: #00d4ff; }
+        .legend-icon.dom { background-color: #C90000; }
+        .legend-text { font-size: 12px; font-weight: 500; color: #aaa; }
+        #map-note { position: absolute; bottom: 24px; left: 24px; font-size: 11px; color: #555; pointer-events: none; font-family: 'Inter', sans-serif;}
+        @media (max-width: 768px) {
+            #info-panel { top: auto; bottom: 80px; right: 16px; left: 16px; width: auto; }
+            #map-legend { bottom: auto; top: 16px; right: 16px; }
+            #map-note { bottom: 16px; left: 16px; right: 16px; text-align: center; }
+        }
+
+        /* -- SECTION 3: LONG THANH -- */
+        #long-thanh-section { position: relative; width: 100vw; height: 100vh; background-color: #000; overflow: hidden; }
+        .lt-bg-container { position: absolute; inset: -15%; width: 130%; height: 130%; z-index: 0; pointer-events: none; }
+        .lt-bg-image { width: 100%; height: 100%; object-fit: cover; background-image: url('https://cafefcdn.com/203337114487263232/2025/6/19/san-bay-long-thanh-17502999216892079035809-1750315834501-1750315835194621151813.jpg'); background-size: cover; background-position: center; filter: brightness(0.85) contrast(1.05); }
+        .lt-overlay { position: absolute; inset: 0; background: radial-gradient(circle at center, rgba(0,0,0,0.25) 0%, rgba(0,0,0,0.7) 100%); z-index: 1; }
+        .lt-content-wrapper { position: absolute; top: 0; left: 0; width: 100%; height: 100vh; z-index: 10; }
+        .lt-block { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); text-align: center; width: 100%; padding: 0 20px; opacity: 0; pointer-events: none; }
+        .lt-number { font-family: 'Inter', sans-serif; font-size: clamp(80px, 15vw, 240px); font-weight: 800; letter-spacing: -0.04em; line-height: 1; background: linear-gradient(180deg, #ffffff 0%, #8892b0 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; text-shadow: 0 20px 50px rgba(0,0,0,0.8); margin-bottom: 0.5rem; }
+        .lt-desc { font-family: 'Oswald', sans-serif; font-size: clamp(16px, 2.5vw, 32px); color: #a0aec0; font-weight: 300; letter-spacing: 0.3em; text-transform: uppercase; text-shadow: 0 4px 10px rgba(0,0,0,0.5); }
+        .lt-title { font-family: 'Playfair Display', serif; font-size: clamp(50px, 10vw, 120px); font-weight: 700; line-height: 1.1; color: #fff; margin-bottom: 1.5rem; text-shadow: 0 10px 30px rgba(0,0,0,0.9); }
+        .lt-progress { position: absolute; right: 40px; top: 50%; transform: translateY(-50%); z-index: 20; display: flex; flex-direction: column; gap: 15px; }
+        .lt-dot { width: 3px; height: 20px; background-color: rgba(255,255,255,0.15); transition: all 0.4s cubic-bezier(0.4, 0, 0.2, 1); }
+        .lt-dot.active { background-color: #fff; height: 45px; box-shadow: 0 0 15px rgba(255,255,255,0.8); }
+        .glass-card-lt { background: rgba(25, 25, 25, 0.4); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 12px; padding: 2.5rem 2rem; text-align: center; transition: transform 0.3s ease, background 0.3s ease; }
+        .glass-card-lt:hover { transform: translateY(-5px); background: rgba(40, 40, 40, 0.6); }
+
+        /* -- SECTION 4: GIA BINH -- */
+        .text-gradient { background: linear-gradient(135deg, #111 0%, #555 100%); -webkit-background-clip: text; -webkit-text-fill-color: transparent; padding-top: 0.15em; padding-bottom: 0.1em; }
+        .iso-container { position: absolute; top: 50%; left: 50%; width: 1000px; height: 1000px; transform: translate(-50%, -50%) rotateX(60deg) rotateZ(-45deg); transform-style: preserve-3d; pointer-events: none; }
+        .iso-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+        .visual-layer { position: absolute; inset: 0; opacity: 0; visibility: hidden; display: flex; align-items: center; justify-content: center; transition: opacity 0.5s ease, visibility 0.5s ease; }
+        .visual-layer.active { opacity: 1; visibility: visible; }
+        #eco-container { display: flex; position: relative; width: 100%; background: #f8fafc;}
+        #text-column { width: 40%; position: relative; z-index: 20; padding: 0 4rem; background: rgba(248, 250, 252, 0.85); backdrop-filter: blur(20px); border-right: 1px solid rgba(0,0,0,0.05); }
+        #visual-column { width: 60%; position: sticky; top: 0; height: 100vh; background-color: #f8fafc; z-index: 10; overflow: hidden; }
+        .path-line { fill: none; stroke: #ccc; stroke-width: 2; stroke-dasharray: 1000; stroke-dashoffset: 1000; }
+        .path-red { stroke: #C90000; }
+        .path-blue { stroke: #3b82f6; }
+        .animated-dash { stroke-dasharray: 8 8; animation: dashMove 20s linear infinite; }
+        @keyframes dashMove { to { stroke-dashoffset: -1000; } }
+        .step { padding: 30vh 0; opacity: 0.2; transition: opacity 0.4s ease; }
+        .step.active { opacity: 1; }
+        .tech-node { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 10px 15px; box-shadow: 0 10px 25px rgba(0,0,0,0.05); font-family: 'Inter', sans-serif; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; position: absolute; transform: scale(0); color:#111;}
+        .v-card { min-width: 300px; height: 400px; background: #fff; border-radius: 20px; padding: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.08); display: flex; flex-direction: column; flex-shrink: 0; border: 1px solid rgba(0,0,0,0.05); }
+        .ring-circle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); border-radius: 50%; border: 1px dashed #cbd5e1; transition: all 0.5s ease; }
+        .glass-card-eco { background: rgba(255, 255, 255, 0.8); backdrop-filter: blur(16px); border: 1px solid rgba(0,0,0,0.05); border-radius: 16px; padding: 2rem; box-shadow: 0 20px 40px rgba(0,0,0,0.05); text-align: center; }
+        #finale-trigger { width: 100vw; height: 100vh; position: relative; }
+        
+        /* Mobile Sticky Fix for Scrollytelling */
+        @media (max-width: 1024px) {
+            #eco-container { display: flex; flex-direction: column; }
+            #visual-column { width: 100%; position: sticky; top: 0; height: 100vh; z-index: 10; order: 1; }
+            #text-column { width: 100%; z-index: 20; order: 2; margin-top: -100vh; padding: 0 1.5rem; background: transparent; border: none; pointer-events: none;}
+            .step { pointer-events: auto; background: rgba(255,255,255,0.95); margin: 20vh 0; padding: 2.5rem 1.5rem; border-radius: 16px; box-shadow: 0 10px 30px rgba(0,0,0,0.1); }
+        }
+    </style>
+</head>
+<body class="bg-dark">
+
+    <!-- ==================== SECTION 1: TIMELINE ==================== -->
+    <div id="scrolly-container-1" class="dark-theme">
+        <!-- Timeline Navigation -->
+        <div id="timeline-nav" class="flex flex-col items-center pointer-events-none">
+            <div class="w-full max-w-6xl px-8 relative pointer-events-auto">
+                <div class="absolute top-1/2 left-8 right-8 h-[1px] bg-gray-300 dark:bg-gray-700 -translate-y-1/2"></div>
+                <div id="progress-line" class="absolute top-1/2 left-8 h-[2px] bg-cafef -translate-y-1/2 w-0 shadow-[0_0_8px_rgba(201,0,0,0.8)]"></div>
+                <div class="relative z-10 flex justify-between items-center w-full" id="dots-container"></div>
+            </div>
+        </div>
+
+        <div id="horizontal-track">
+            <!-- Panel 0: Cinematic Hero Intro -->
+            <div class="panel bg-dark flex items-center justify-center" data-theme="dark">
+                <div class="absolute inset-0 bg-[url('https://placehold.co/1920x1080/111/222?text=Noise')] opacity-10 mix-blend-overlay pointer-events-none"></div>
+                <div class="max-w-5xl mx-auto px-6 text-center z-10 relative">
+                    <div class="overflow-hidden mb-6">
+                        <span class="reveal-item block text-cafef font-condensed tracking-[0.3em] text-sm md:text-base uppercase">Hồ sơ năng lượng & Hạ tầng</span>
+                    </div>
+                    <h1 class="font-serif text-5xl md:text-7xl lg:text-8xl font-bold text-white leading-[1.1] mb-8 tracking-tight">
+                        <span class="block reveal-item">Bản đồ hàng không</span>
+                        <span class="block reveal-item text-gray-400">sắp có thay đổi lớn</span>
+                    </h1>
+                    <div class="max-w-3xl mx-auto mt-12">
+                        <p class="reveal-item text-xl md:text-2xl text-gray-400 font-light leading-relaxed mb-6 font-serif italic">Từ sân bay quốc tế đầu tiên xây dựng trong 2 ngày đến mạng lưới 37 cảng hàng không, sở hữu một trong những sân bay lớn nhất thế giới.</p>
+                        <p class="reveal-item text-sm md:text-base text-gray-500 font-sans leading-relaxed">Từ một đường băng dã chiến dài 400m giữa núi rừng Việt Bắc, Việt Nam đang hướng tới mạng lưới 37 cảng hàng không vào năm 2050, với sự xuất hiện của những "siêu sân bay" có quy mô hàng đầu thế giới và tham vọng hình thành các trung tâm kinh tế hàng không mới của khu vực.</p>
+                    </div>
+                </div>
+                <div class="absolute bottom-32 left-1/2 -translate-x-1/2 flex flex-col items-center opacity-50 reveal-item">
+                    <span class="text-[10px] font-condensed tracking-widest text-white mb-3 uppercase">Bắt đầu hành trình</span>
+                    <div class="w-[1px] h-12 bg-gradient-to-b from-white to-transparent"></div>
+                </div>
+            </div>
+
+            <!-- Panel 1: 1945 -->
+            <div class="panel bg-light-bg flex flex-col md:flex-row" data-year="1945" data-theme="light">
+                <div class="w-full md:w-1/2 h-[40vh] md:h-full relative overflow-hidden bg-black">
+                    <img src="https://vatm.vn/uploads/4.%20sb%20Lung%20co-1.jpg" onerror="this.src='https://placehold.co/1000x1500/222/555?text=Lũng+Cò+1945'" alt="Sân bay Lũng Cò" class="reveal-img img-editorial bw-filter opacity-80">
+                    <div class="absolute inset-0 bg-gradient-to-r from-transparent to-light-bg hidden md:block w-32 right-0"></div>
+                </div>
+                <div class="w-full md:w-1/2 h-[60vh] md:h-full relative flex flex-col justify-center px-8 md:px-16 lg:px-24">
+                    <div class="year-watermark -left-20">1945</div>
+                    <div class="relative z-10 max-w-xl">
+                        <h2 class="reveal-item font-serif text-4xl md:text-5xl lg:text-6xl font-bold text-dark mb-8 leading-tight whitespace-nowrap">Sân bay <span class="text-cafef italic">Lũng Cò</span></h2>
+                        <p class="reveal-item text-gray-700 text-lg leading-relaxed mb-12 drop-cap">Tháng 6/1945, theo chỉ đạo của Chủ tịch Hồ Chí Minh, quân và dân tại chiến khu Việt Bắc đã hoàn thành sân bay dã chiến Lũng Cò (nay thuộc tỉnh Tuyên Quang) chỉ trong hai ngày. Với đường băng dài khoảng 400m, rộng 20m, đây là sân bay đầu tiên do quân dân ta xây dựng và được coi là sân bay quốc tế đầu tiên của cách mạng Việt Nam.</p>
+                        <div class="reveal-item grid grid-cols-2 gap-8 border-t border-gray-200 pt-8">
+                            <div>
+                                <div class="text-xs font-condensed tracking-widest text-gray-500 uppercase mb-2">Thời gian thi công</div>
+                                <div class="font-serif text-5xl text-dark flex items-baseline gap-2"><span class="counter font-bold text-cafef" data-target="2">0</span><span class="text-lg font-sans text-gray-500 italic">ngày</span></div>
+                            </div>
+                            <div>
+                                <div class="text-xs font-condensed tracking-widest text-gray-500 uppercase mb-2">Đường băng dã chiến</div>
+                                <div class="font-serif text-5xl text-dark flex items-baseline gap-2"><span class="counter font-bold" data-target="400">0</span><span class="text-lg font-sans text-gray-500 italic">mét</span></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 2: 1956 -->
+            <div class="panel bg-white flex flex-col md:flex-row-reverse" data-year="1956" data-theme="light">
+                <div class="w-full md:w-[55%] h-[40vh] md:h-full relative overflow-hidden">
+                    <img src="https://osky.1cdn.vn/2025/01/15/bh-voi-chuyen-co.jpg" onerror="this.src='https://placehold.co/1200x1000/ddd/777?text=Bác+Hồ+với+Tổ+bay'" alt="Hàng không dân dụng" class="reveal-img img-editorial bw-filter scale-105">
+                </div>
+                <div class="w-full md:w-[45%] h-[60vh] md:h-full relative flex flex-col justify-center px-8 md:px-16 lg:px-24 bg-white">
+                    <div class="year-watermark right-0 text-right">1956</div>
+                    <div class="relative z-10 max-w-lg">
+                        <div class="reveal-item inline-block border-b-2 border-cafef pb-2 mb-6 text-sm font-condensed tracking-widest text-cafef uppercase">Nghị định 666/TTg</div>
+                        <h2 class="reveal-item font-serif text-4xl md:text-6xl font-bold text-dark mb-8 leading-tight">Khởi nguồn Hàng không Dân dụng</h2>
+                        <p class="reveal-item text-gray-700 text-lg leading-relaxed mb-8">Thủ tướng Chính phủ ban hành Nghị định thành lập <strong>Cục Hàng không dân dụng Việt Nam</strong>, đánh dấu sự ra đời của ngành hàng không dân dụng. Xuất phát từ lực lượng vũ trang nhân dân, ngành hàng không luôn gắn với nhiệm vụ bảo vệ Tổ quốc và phát triển giao thông hàng không quốc gia.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 3: 1975 -->
+            <div class="panel bg-[#f4f1ea] relative flex items-center" data-year="1975" data-theme="light">
+                <div class="absolute inset-0 z-0">
+                    <img src="https://vnp.1cdn.vn/2025/04/25/chuyen-bay-dau-tien.jpg" onerror="this.src='https://placehold.co/1920x1080/444/222?text=Chuyến+bay+Bắc+Nam'" alt="Chuyến bay Bắc Nam" class="reveal-img img-editorial bw-filter opacity-40 mix-blend-multiply">
+                    <div class="absolute inset-0 bg-gradient-to-r from-[#f4f1ea] via-[#f4f1ea]/90 to-transparent w-full md:w-2/3"></div>
+                </div>
+                <div class="relative z-10 px-8 md:px-24 w-full md:w-1/2">
+                    <div class="reveal-item text-sm font-condensed tracking-widest text-gray-500 uppercase mb-4 flex items-center gap-4">
+                        <span>15 Tháng 5, 1975</span><div class="h-px bg-cafef w-12"></div>
+                    </div>
+                    <h2 class="reveal-item font-serif text-[6vw] md:text-5xl lg:text-6xl font-bold text-dark mb-8 leading-[1.1] whitespace-nowrap">Nối liền bầu trời Bắc - Nam</h2>
+                    <p class="reveal-item text-gray-800 text-lg leading-relaxed mb-6 font-medium">Ngày 15/5/1975, chỉ nửa tháng sau ngày đất nước hoàn toàn thống nhất, chuyến chuyên cơ đầu tiên chở lãnh đạo Đảng và Nhà nước từ Hà Nội vào Sài Gòn (nay là TP.HCM) dự lễ mừng chiến thắng đã hạ cánh an toàn xuống sân bay Tân Sơn Nhất.</p>
+                    <p class="reveal-item text-gray-600 text-base leading-relaxed">Đây là chuyến bay mang ý nghĩa lịch sử đặc biệt, đánh dấu việc khôi phục hoạt động hàng không trên tuyến Bắc - Nam và khẳng định chủ quyền vùng trời thống nhất của Việt Nam.</p>
+                </div>
+            </div>
+
+            <!-- Panel 4: 1986 -->
+            <div class="panel bg-white flex flex-col md:flex-row" data-year="1986" data-theme="light">
+                <div class="w-full md:w-1/2 h-[40vh] md:h-full relative overflow-hidden">
+                    <img src="https://vj-prod-website-cms.s3.ap-southeast-1.amazonaws.com/fleet-21-1614190343336.jpg" onerror="this.src='https://placehold.co/1000x1500/e0e0e0/aaa?text=Đổi+mới'" alt="Đổi mới" class="reveal-img img-editorial color-pop scale-105">
+                </div>
+                <div class="w-full md:w-1/2 h-[60vh] md:h-full relative flex flex-col justify-center px-8 md:px-24 bg-white">
+                    <div class="year-watermark -left-10 opacity-[0.02]">1986</div>
+                    <div class="relative z-10">
+                        <h2 class="reveal-item font-serif text-5xl md:text-7xl font-bold text-dark mb-6">Đổi mới &<br>Hội nhập</h2>
+                        <div class="reveal-item w-16 h-1 bg-cafef mb-8"></div>
+                        <p class="reveal-item text-gray-800 text-xl leading-relaxed font-light"><strong>Hàng không dân dụng Việt Nam bước vào giai đoạn đổi mới, tách khỏi cơ chế quốc phòng, phân định chức năng quản lý nhà nước và chức năng sản xuất kinh doanh.</strong></p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 5: 2030 -->
+            <div class="panel bg-[#f8fafc] flex flex-col md:flex-row-reverse" data-year="2030" data-theme="light">
+                <div class="w-full md:w-[60%] h-[40vh] md:h-full relative overflow-hidden">
+                    <img src="https://sun-ecommerce-cdn.azureedge.net/ecommerce/service-sites/thumbnail/SunGroup/B%C3%A0i%20vi%E1%BA%BFt%202025/1.%20OLD/D%E1%BB%B1%20%C3%A1n/Sun%20PQ%20Airways/21291/image-thumb__21291__1600/le-don-tau-bay-sun-phuquoc-airways%20%286%29.jpg" onerror="this.src='https://placehold.co/1400x1000/dbeafe/60a5fa?text=Quy+hoạch+2030'" alt="Quy hoạch 2030" class="reveal-img img-editorial color-pop">
+                    <div class="absolute inset-0 bg-gradient-to-l from-transparent to-[#f8fafc] hidden md:block w-48 left-0"></div>
+                </div>
+                <div class="w-full md:w-[40%] h-[60vh] md:h-full relative flex flex-col justify-center px-8 md:px-16">
+                    <div class="year-watermark right-0 text-blue-900 opacity-[0.03]">2030</div>
+                    <div class="relative z-10">
+                        <div class="reveal-item text-blue-600 font-condensed tracking-widest uppercase mb-4 text-sm">Quy hoạch mạng lưới</div>
+                        <h2 class="reveal-item font-serif text-4xl md:text-5xl font-bold text-slate-900 mb-6 leading-tight">Mở rộng đáng kể<br>mạng lưới Quốc gia</h2>
+                        <p class="reveal-item text-slate-600 text-base leading-relaxed mb-10">Việt Nam định hướng hình thành <strong>36 cảng hàng không</strong>, gồm <strong>19 cảng quốc tế và 17 cảng nội địa</strong>. Quy hoạch bổ sung các sân bay quốc tế mới tại <strong>Cao Bằng, Gia Bình, Ninh Bình, Vân Phong</strong> và <strong>Côn Đảo</strong>, mở rộng đáng kể mạng lưới hàng không quốc gia.</p>
+                        <div class="grid grid-cols-2 gap-y-8 gap-x-4">
+                            <div class="reveal-item col-span-2 border-b border-slate-200 pb-4">
+                                <div class="font-serif text-7xl font-bold text-blue-700 leading-none mb-1"><span class="counter" data-target="36">0</span></div>
+                                <div class="text-sm font-condensed tracking-wider text-slate-500 uppercase">Cảng hàng không tổng cộng</div>
+                            </div>
+                            <div class="reveal-item">
+                                <div class="font-serif text-4xl font-bold text-slate-800"><span class="counter" data-target="19">0</span></div>
+                                <div class="text-xs font-condensed tracking-wider text-slate-500 uppercase mt-1">Cảng Quốc tế</div>
+                            </div>
+                            <div class="reveal-item border-l border-slate-200 pl-4">
+                                <div class="font-serif text-4xl font-bold text-slate-800"><span class="counter" data-target="17">0</span></div>
+                                <div class="text-xs font-condensed tracking-wider text-slate-500 uppercase mt-1">Cảng Nội địa</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Panel 6: 2050 -->
+            <div class="panel bg-[#020617] text-white flex flex-col justify-center items-center relative" data-year="2050" data-theme="dark">
+                <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[80vw] h-[80vw] max-w-[800px] max-h-[800px] bg-blue-600 rounded-full mix-blend-screen filter blur-[120px] opacity-20 pointer-events-none"></div>
+                <div class="absolute top-1/4 right-1/4 w-[40vw] h-[40vw] bg-cafef rounded-full mix-blend-screen filter blur-[100px] opacity-10 pointer-events-none"></div>
+                <div class="relative z-10 px-6 text-center max-w-5xl mx-auto w-full">
+                    <div class="reveal-item text-blue-400 font-condensed tracking-[0.3em] uppercase mb-6 text-sm">Tầm nhìn 2050</div>
+                    <h2 class="reveal-item font-serif text-[4vw] md:text-3xl lg:text-5xl font-bold mb-10 leading-tight md:whitespace-nowrap">Vươn mình thành trung tâm hàng không <span class="text-transparent bg-clip-text bg-gradient-to-r from-blue-400 to-cyan-200">của khu vực</span></h2>
+                    <p class="reveal-item text-slate-300 text-lg md:text-xl font-light max-w-3xl mx-auto mb-20">Việt Nam hướng tới 37 cảng hàng không, gồm 20 cảng quốc tế và 17 cảng nội địa, bổ sung cảng hàng không quốc tế thứ hai Vùng Thủ đô. Toàn mạng lưới sẵn sàng đón dòng chảy giao thương khổng lồ.</p>
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-12 md:gap-8 border-t border-slate-800 pt-16">
+                        <div class="reveal-item">
+                            <div class="font-serif text-7xl md:text-8xl font-bold text-white mb-2"><span class="counter" data-target="37">0</span></div>
+                            <div class="text-sm font-condensed tracking-widest text-slate-400 uppercase">Cảng hàng không</div><div class="text-xs text-slate-500 mt-2">20 quốc tế • 17 nội địa</div>
+                        </div>
+                        <div class="reveal-item">
+                            <div class="font-serif text-7xl md:text-8xl font-bold text-blue-400 mb-2 flex justify-center items-baseline"><span class="counter-float" data-target="533.5">0</span><span class="text-3xl ml-1 font-sans text-slate-500">Tr</span></div>
+                            <div class="text-sm font-condensed tracking-widest text-slate-400 uppercase">Khách / Năm</div>
+                        </div>
+                        <div class="reveal-item">
+                            <div class="font-serif text-7xl md:text-8xl font-bold text-cafef mb-2 flex justify-center items-baseline"><span class="counter" data-target="586">0</span><span class="text-3xl ml-1 font-sans text-slate-500">k</span></div>
+                            <div class="text-sm font-condensed tracking-widest text-slate-400 uppercase">Tỷ VNĐ Đầu tư</div><div class="text-xs text-slate-500 mt-2">Nhu cầu vốn dự kiến</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Spacer at end -->
+            <div class="panel bg-[#020617]" style="width: 10vw;"></div>
+        </div>
+    </div>
+
+    <!-- ==================== SECTION 2: MAP ==================== -->
+    <section id="map-section">
+        <div id="info-panel">
+            <div id="info-placeholder">
+                <svg viewBox="0 0 24 24"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>
+                Tương tác với điểm trên bản đồ<br>để xem chi tiết
+            </div>
+            <div id="info-content">
+                <div class="panel-header">
+                    <div class="panel-title" id="p-title">Tên sân bay</div>
+                    <div class="panel-tags">
+                        <span class="badge" id="p-type">Loại</span><span class="panel-prov" id="p-prov">Tỉnh</span>
+                    </div>
+                </div>
+                <div class="panel-stats">
+                    <div class="stat-item"><span class="stat-label">Cấp sân bay</span><span class="stat-val" id="p-scale">-</span></div>
+                    <div class="stat-item"><span class="stat-label">Công suất thiết kế dự kiến (triệu KH/năm)</span><span class="stat-val" id="p-cap">-</span></div>
+                    <div class="stat-item"><span class="stat-label">Diện tích dự kiến đến 2050 (ha)</span><span class="stat-val" id="p-area">-</span></div>
+                    <div class="stat-item"><span class="stat-label">Ước tính chi phí đầu tư (tỷ đồng)</span><span class="stat-val" id="p-cost">-</span></div>
+                </div>
+            </div>
+        </div>
+        <div id="map-legend">
+            <div class="legend-item"><span class="legend-icon intl"></span><span class="legend-text">Cảng Quốc tế</span></div>
+            <div class="legend-item"><span class="legend-icon dom"></span><span class="legend-text">Cảng Nội địa</span></div>
+        </div>
+        <div id="map-note">* Vị trí sân bay trên bản đồ mang tính chất minh họa tương đối.</div>
+        <div id="map-container"></div>
+    </section>
+
+    <!-- ==================== SECTION 3: LONG THANH ==================== -->
+    <section id="long-thanh-section">
+        <div class="lt-bg-container">
+            <div class="lt-bg-image" id="lt-bg"></div>
+            <div class="lt-overlay"></div>
+        </div>
+        <div class="lt-progress" id="lt-dots">
+            <div class="lt-dot active"></div><div class="lt-dot"></div><div class="lt-dot"></div><div class="lt-dot"></div>
+            <div class="lt-dot"></div><div class="lt-dot"></div><div class="lt-dot"></div><div class="lt-dot"></div>
+        </div>
+        <div class="lt-content-wrapper" id="lt-content">
+            <div class="lt-block" style="opacity: 1;" data-index="0">
+                <h2 class="lt-title">LONG THÀNH</h2>
+                <p class="font-condensed text-xl md:text-2xl text-white tracking-[0.2em] uppercase font-medium drop-shadow-[0_4px_10px_rgba(0,0,0,0.9)]">"Siêu sân bay" đưa Việt Nam lên bản đồ hàng không thế giới</p>
+                <div class="mt-12 text-sm text-gray-300 font-sans tracking-widest uppercase animate-pulse drop-shadow-[0_2px_4px_rgba(0,0,0,0.8)]">Cuộn để khám phá</div>
+            </div>
+            <div class="lt-block" data-index="1"><div class="lt-number">5.000</div><div class="lt-desc">Hecta diện tích quy hoạch</div></div>
+            <div class="lt-block" data-index="2"><div class="lt-number text-cafef">> 336.000</div><div class="lt-desc">Tỷ VNĐ Tổng vốn đầu tư</div></div>
+            <div class="lt-block" data-index="3"><div class="lt-number">4</div><div class="lt-desc">Đường cất hạ cánh</div></div>
+            <div class="lt-block" data-index="4"><div class="lt-number">4</div><div class="lt-desc">Nhà ga hành khách</div></div>
+            <div class="lt-block" data-index="5"><div class="lt-number" id="lt-counter">0</div><div class="lt-desc">Triệu hành khách mỗi năm</div></div>
+            <div class="lt-block" data-index="6"><div class="lt-number text-blue-300">5 Triệu</div><div class="lt-desc">Tấn hàng hóa mỗi năm</div></div>
+            <div class="lt-block w-full max-w-6xl px-4" data-index="7">
+                <h2 class="font-serif text-5xl md:text-7xl font-bold text-white mb-6 tracking-tight">CỬA NGÕ MỚI CỦA VIỆT NAM</h2>
+                <p class="font-sans text-xl md:text-2xl text-gray-300 mb-16 font-light max-w-4xl mx-auto">Sân bay Long Thành được coi là một trong những sân bay lớn nhất thế giới, đứng thứ 6 về diện tích khi hoàn thành (50 km2).</p>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 text-left">
+                    <div class="glass-card-lt"><div class="text-4xl font-bold text-white mb-2">100 Tr</div><div class="text-xs text-gray-400 font-condensed uppercase tracking-wider">Hành khách / năm</div></div>
+                    <div class="glass-card-lt"><div class="text-4xl font-bold text-blue-300 mb-2">5 Tr</div><div class="text-xs text-gray-400 font-condensed uppercase tracking-wider">Tấn hàng hóa / năm</div></div>
+                    <div class="glass-card-lt border-cafef/30 bg-cafef/10"><div class="text-4xl font-bold text-cafef mb-2">> 336.000 Tỷ</div><div class="text-xs text-cafef font-condensed uppercase tracking-wider">VNĐ Tổng vốn đầu tư</div></div>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    <!-- ==================== SECTION 4: GIA BINH & FINALE ==================== -->
+    <div id="hero-intro" class="w-full h-screen relative flex items-center justify-center overflow-hidden bg-light-bg z-30">
+        <div class="absolute inset-0 opacity-20 pointer-events-none" style="background-image: radial-gradient(#ccc 1px, transparent 1px); background-size: 40px 40px;"></div>
+        <div class="text-center z-10" id="hero-title-box">
+            <h1 class="font-serif text-5xl md:text-7xl lg:text-[5rem] font-bold text-gray-900 leading-tight tracking-tight mb-4 text-gradient">Từ hạ tầng giao thông</h1>
+            <h2 class="font-sans text-2xl md:text-4xl font-light text-cafef tracking-widest uppercase">Đến động lực tăng trưởng mới</h2>
+        </div>
+    </div>
+
+    <div id="eco-container">
+        <div id="text-column">
+            <div class="step" data-visual="v1">
+                <h3 class="font-serif text-3xl md:text-4xl font-bold mb-6 text-gray-900 leading-snug">Sân bay không còn chỉ để cất và hạ cánh</h3>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4 drop-cap">Kinh tế hàng không (Aviation Economy) đang trở thành động lực tăng trưởng mũi nhọn. Sân bay không còn chỉ là đầu mối vận tải, mà đang chuyển mình thành một hệ sinh thái tích hợp hoàn chỉnh gồm logistics, thương mại, du lịch và đô thị.</p>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Tại Việt Nam, quy hoạch đến năm 2050 hướng tới mạng lưới sân bay đạt công suất 533,5 triệu hành khách. Các trung tâm logistics hàng không lớn sẽ hình thành tại vùng Thủ đô, TP.HCM và các sân bay trọng điểm, tạo nên mạng lưới kết nối đa phương thức liền mạch.</p>
+            </div>
+            <div class="step" data-visual="v2">
+                <h3 class="font-serif text-3xl md:text-4xl font-bold mb-6 text-gray-900 leading-snug">Động lực của du lịch và thương mại</h3>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Hàng không đóng vai trò then chốt khi phục vụ khoảng 80% lượng khách quốc tế đến Việt Nam. Việc mở rộng mạng lưới không chỉ thúc đẩy du lịch mà còn kéo theo sự bùng nổ của dịch vụ, lưu trú và nhu cầu lao động.</p>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Đồng thời, vận tải hàng hóa hàng không đang tăng trưởng mạnh mẽ nhờ thương mại điện tử và xuất khẩu công nghệ cao. Một sân bay hiện đại sẽ trở thành hạt nhân kéo theo sự phát triển của hàng loạt khu kinh tế mới.</p>
+            </div>
+            <div class="step" data-visual="v3">
+                <h3 class="font-serif text-3xl md:text-4xl font-bold mb-6 text-gray-900 leading-snug">Mô hình thành công trên thế giới</h3>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Mỗi USD đầu tư vào sân bay tạo ra giá trị kinh tế gấp nhiều lần, và mỗi việc làm trực tiếp kéo theo hàng chục việc làm gián tiếp cho địa phương.</p>
+                <p class="text-gray-700 text-lg leading-relaxed">Các mô hình <strong>Airport City</strong> hay <strong>Aerotropolis</strong> đã chứng minh sự thành công rực rỡ tại Changi (Singapore), Frankfurt (Đức) hay Heathrow (Anh) – những nơi sân bay thực sự trở thành trái tim bơm máu cho nền kinh tế.</p>
+            </div>
+            <div class="step" data-visual="v4">
+                <h3 class="font-serif text-3xl md:text-4xl font-bold mb-6 text-gray-900 leading-snug">Ba trụ cột của sân bay thế hệ mới</h3>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Theo McKinsey và ACI World, sân bay thế hệ mới phát triển dựa trên 3 trụ cột vững chắc:</p>
+                <ul class="text-gray-700 text-lg leading-relaxed list-disc pl-5 mb-4 space-y-2">
+                    <li>Ứng dụng AI và công nghệ để tối ưu vận hành.</li>
+                    <li>Gia tăng nguồn thu phi hàng không (bất động sản, bán lẻ, dịch vụ).</li>
+                    <li>Trở thành trung tâm logistics và thương mại xuyên biên giới.</li>
+                </ul>
+            </div>
+            <div class="step" data-visual="v5">
+                <h3 class="font-serif text-3xl md:text-4xl font-bold mb-6 text-gray-900 leading-snug">Gia Bình – Trung tâm kinh tế hàng không thế hệ mới</h3>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Định hướng tiên tiến này đang được hiện thực hóa tại Cảng HKQT Gia Bình. Với vị trí chiến lược kết nối mạng lưới logistics phía Bắc, Gia Bình hội đủ tiềm năng trở thành tâm điểm kinh tế hàng không mới của khu vực.</p>
+                <p class="text-gray-700 text-lg leading-relaxed mb-4">Sự tham gia của khu vực tư nhân – hứa hẹn mang đến một mô hình phát triển đột phá. Sân bay không chỉ là một công trình vận tải, mà còn là biểu tượng kiến trúc, tiên phong chuyển đổi số.</p>
+                <p class="text-gray-700 text-lg leading-relaxed">Dự án được kỳ vọng sẽ tạo ra không gian phát triển toàn diện gồm hạ tầng hiện đại, trung tâm thương mại, logistics và đô thị chất lượng cao.</p>
+            </div>
+            <div class="h-[50vh]"></div>
+        </div>
+
+        <div id="visual-column">
+            <div class="visual-layer" id="v1">
+                <div class="relative w-full h-full flex items-center justify-center">
+                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 800 800" id="v1-svg">
+                        <path class="path-line v1-path" d="M400,400 Q200,200 150,250" /><path class="path-line v1-path" d="M400,400 Q600,200 650,250" />
+                        <path class="path-line v1-path" d="M400,400 Q200,600 150,550" /><path class="path-line v1-path" d="M400,400 Q600,600 650,550" />
+                        <path class="path-line v1-path" d="M400,400 Q400,150 400,100" /><path class="path-line v1-path" d="M400,400 Q400,650 400,700" />
+                    </svg>
+                    <div class="absolute w-24 h-24 bg-black text-white rounded-2xl flex items-center justify-center text-4xl shadow-2xl z-10">✈️</div>
+                    <div class="tech-node v1-node" style="top: 25%; left: 10%;">📦 Logistics</div><div class="tech-node v1-node" style="top: 25%; right: 10%;">🛍 Thương mại</div>
+                    <div class="tech-node v1-node" style="top: 70%; left: 10%;">🏢 Đô thị</div><div class="tech-node v1-node" style="top: 70%; right: 10%;">🏭 Công nghiệp</div>
+                    <div class="tech-node v1-node" style="top: 10%; left: 50%; transform: translateX(-50%) scale(0);">🏨 Du lịch</div><div class="tech-node v1-node" style="top: 85%; left: 50%; transform: translateX(-50%) scale(0);">💼 Dịch vụ</div>
+                </div>
+            </div>
+            <div class="visual-layer" id="v2">
+                <div class="relative w-full h-full flex items-center justify-center">
+                    <svg class="absolute inset-0 w-full h-full" viewBox="0 0 800 800">
+                        <path class="path-line path-blue animated-dash" stroke-width="4" d="M100,400 C300,400 400,200 700,200" opacity="0.5"/>
+                        <path class="path-line path-red animated-dash" stroke-width="4" d="M100,400 C300,400 400,600 700,600" opacity="0.5"/>
+                    </svg>
+                    <div class="absolute left-[10%] text-5xl">✈️</div>
+                    <div class="absolute top-[22%] left-[40%] bg-blue-50 text-blue-700 px-4 py-2 rounded-full font-bold shadow v2-item">🧳 Khách quốc tế</div>
+                    <div class="absolute top-[22%] left-[60%] bg-blue-50 text-blue-700 px-4 py-2 rounded-full font-bold shadow v2-item">🏨 Du lịch</div>
+                    <div class="absolute top-[22%] left-[80%] bg-blue-50 text-blue-700 px-4 py-2 rounded-full font-bold shadow v2-item">💰 Tiêu dùng</div>
+                    <div class="absolute top-[72%] left-[40%] bg-red-50 text-cafef px-4 py-2 rounded-full font-bold shadow v2-item">📦 Hàng hóa</div>
+                    <div class="absolute top-[72%] left-[60%] bg-red-50 text-cafef px-4 py-2 rounded-full font-bold shadow v2-item">🏭 Sản xuất</div>
+                    <div class="absolute top-[72%] left-[80%] bg-red-50 text-cafef px-4 py-2 rounded-full font-bold shadow v2-item">🌍 Xuất khẩu</div>
+                    <div class="absolute top-[10%] left-[20%] text-blue-600 font-serif text-4xl font-bold v2-stat">80%</div>
+                    <div class="absolute top-[80%] left-[20%] text-cafef font-serif text-4xl font-bold v2-stat">1,6 Tr Tấn</div>
+                </div>
+            </div>
+            <div class="visual-layer" id="v3">
+                <div class="w-full h-full flex items-center overflow-hidden relative">
+                    <div class="flex gap-8 px-16 absolute left-0" id="v3-carousel">
+                        <div class="v-card">
+                            <div class="h-1/2 w-full bg-gray-200 rounded-t-xl overflow-hidden relative"><img src="https://placehold.co/400x300/111/fff?text=Singapore" class="w-full h-full object-cover" alt="Changi"></div>
+                            <div class="p-4 flex-1 flex flex-col justify-between"><div><h4 class="font-serif text-2xl font-bold text-gray-900">Changi</h4><p class="text-sm text-gray-500 uppercase tracking-widest mb-2">Singapore</p><p class="text-sm text-gray-700">Trung tâm thương mại, logistics và du lịch hàng đầu châu Á.</p></div><div class="flex gap-2 text-xl">🛍 📦 🏨</div></div>
+                        </div>
+                        <div class="v-card">
+                            <div class="h-1/2 w-full bg-gray-200 rounded-t-xl overflow-hidden relative"><img src="https://placehold.co/400x300/111/fff?text=Frankfurt" class="w-full h-full object-cover" alt="Frankfurt"></div>
+                            <div class="p-4 flex-1 flex flex-col justify-between"><div><h4 class="font-serif text-2xl font-bold text-gray-900">Frankfurt</h4><p class="text-sm text-gray-500 uppercase tracking-widest mb-2">Đức</p><p class="text-sm text-gray-700">Trái tim logistics hàng không của Châu Âu kết nối đa phương thức.</p></div><div class="flex gap-2 text-xl">🚄 🚛 🏭</div></div>
+                        </div>
+                        <div class="v-card">
+                            <div class="h-1/2 w-full bg-gray-200 rounded-t-xl overflow-hidden relative"><img src="https://placehold.co/400x300/111/fff?text=Heathrow" class="w-full h-full object-cover" alt="Heathrow"></div>
+                            <div class="p-4 flex-1 flex flex-col justify-between"><div><h4 class="font-serif text-2xl font-bold text-gray-900">Heathrow</h4><p class="text-sm text-gray-500 uppercase tracking-widest mb-2">Anh Quốc</p><p class="text-sm text-gray-700">Cửa ngõ tài chính, giao thương quốc tế sầm uất bậc nhất.</p></div><div class="flex gap-2 text-xl">💼 🌍 🏙</div></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="visual-layer" id="v4">
+                <div class="relative w-full h-full">
+                    <div class="ring-circle w-[600px] h-[600px] border-blue-200" id="v4-ring3"><div class="absolute top-0 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-white px-4 py-1 border rounded-full text-blue-600 font-bold text-sm shadow whitespace-nowrap">🌍 Logistics & FDI</div></div>
+                    <div class="ring-circle w-[400px] h-[400px] border-cafef/30" id="v4-ring2"><div class="absolute bottom-0 left-1/2 -translate-x-1/2 translate-y-1/2 bg-white px-4 py-1 border rounded-full text-cafef font-bold text-sm shadow whitespace-nowrap">🛍 Phi hàng không</div></div>
+                    <div class="ring-circle w-[200px] h-[200px] border-purple-300" id="v4-ring1"><div class="absolute top-1/2 right-0 translate-x-1/2 -translate-y-1/2 bg-white px-4 py-1 border rounded-full text-purple-600 font-bold text-sm shadow whitespace-nowrap">🤖 AI & Công nghệ</div></div>
+                    <div class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-16 h-16 bg-gray-900 rounded-full flex items-center justify-center text-3xl shadow-xl">✈️</div>
+                </div>
+            </div>
+            <div class="visual-layer" id="v5">
+                <div class="iso-container" id="v5-iso">
+                    <div class="iso-layer">
+                        <svg width="600" height="600" viewBox="0 0 600 600">
+                            <path d="M0,150 L600,150 M0,300 L600,300 M0,450 L600,450" stroke="#e2e8f0" stroke-width="2"/>
+                            <path d="M150,0 L150,600 M300,0 L300,600 M450,0 L450,600" stroke="#e2e8f0" stroke-width="2"/>
+                        </svg>
+                    </div>
+                    <div class="iso-layer text-center v5-layer">
+                        <div class="w-32 h-32 bg-black text-white flex items-center justify-center text-5xl shadow-[20px_20px_30px_rgba(0,0,0,0.2)] rounded-lg">✈️</div>
+                        <p class="font-bold mt-4 uppercase tracking-widest bg-white/80 px-2 rounded">Gia Bình</p>
+                    </div>
+                    <div class="iso-layer v5-layer opacity-0">
+                        <div class="absolute top-[20%] left-[20%] w-24 h-24 bg-cafef shadow-[15px_15px_20px_rgba(201,0,0,0.3)]"></div>
+                        <div class="absolute top-[60%] right-[20%] w-24 h-32 bg-blue-600 shadow-[15px_15px_20px_rgba(37,99,235,0.3)]"></div>
+                        <div class="absolute font-bold bg-white px-2 rounded shadow" style="top:15%; left:20%;">📦 Logistics</div>
+                        <div class="absolute font-bold bg-white px-2 rounded shadow" style="top:55%; right:20%;">🛍 Thương mại</div>
+                    </div>
+                    <div class="iso-layer v5-layer opacity-0">
+                        <div class="absolute bottom-[10%] left-[30%] w-40 h-40 bg-gray-200 border-4 border-gray-300 shadow-2xl"></div>
+                        <div class="absolute font-bold bg-white px-2 rounded shadow" style="bottom:25%; left:35%;">🏢 Khu đô thị</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="finale-trigger" class="flex items-center justify-center bg-dark-bg text-white overflow-hidden">
+        <div class="absolute inset-0 opacity-20" id="finale-bg-grid" style="background-image: linear-gradient(#333 1px, transparent 1px), linear-gradient(90deg, #333 1px, transparent 1px); background-size: 50px 50px;"></div>
+        <div class="relative z-10 text-center px-4 w-full">
+            <h2 class="font-serif text-[40px] md:text-[60px] font-bold leading-tight" id="fin-text">
+                <span class="block text-gray-500 mb-2">Khởi nguồn từ một sân bay</span>
+                <span class="block fin-line text-transparent bg-clip-text bg-gradient-to-r from-gray-400 to-gray-200">vươn mình thành trung tâm logistics</span>
+                <span class="block fin-line text-transparent bg-clip-text bg-gradient-to-r from-gray-300 to-white hidden">phát triển không gian đô thị</span>
+                <span class="block fin-line text-transparent bg-clip-text bg-gradient-to-r from-white to-gray-100 hidden">kiến tạo hệ sinh thái kinh tế</span>
+                <span class="block fin-line text-cafef hidden">trở thành cực tăng trưởng mới</span>
+            </h2>
+        </div>
+        <div class="absolute inset-0 bg-white z-20 flex flex-col items-center justify-center opacity-0 pointer-events-none" id="finale-white">
+            <div class="w-full px-6 text-center flex flex-col items-center">
+                <h3 class="font-sans text-sm md:text-lg font-medium text-gray-500 tracking-[0.2em] uppercase mb-6 finale-reveal">Sân bay không còn chỉ là nơi cất và hạ cánh</h3>
+                <h1 class="font-serif text-3xl md:text-[42px] lg:text-[54px] font-bold text-gray-900 leading-tight mb-16 finale-reveal tracking-tight w-full max-w-6xl mx-auto">
+                    Đó là <span class="text-transparent bg-clip-text bg-gradient-to-r from-gray-500 to-gray-800">hạ tầng chiến lược</span>, nơi hội tụ dòng&nbsp;người,<br class="hidden lg:block">
+                    hàng hóa, nguồn vốn và tạo <span class="text-cafef relative inline-block">động lực tăng trưởng<div class="absolute bottom-1 md:bottom-2 left-0 w-full h-[8px] bg-cafef/20 rounded-full"></div></span><br class="hidden lg:block">
+                    cho cả một vùng kinh tế.
+                </h1>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6 finale-reveal w-full max-w-5xl">
+                    <div class="glass-card-eco border-gray-200 bg-gray-50"><div class="text-4xl mb-4 text-gray-900">✈️</div><h4 class="font-bold text-sm md:text-base uppercase tracking-wider text-gray-900">Hạ tầng chiến lược</h4></div>
+                    <div class="glass-card-eco border-cafef/30 bg-red-50/50"><div class="text-4xl mb-4">📦</div><h4 class="font-bold text-sm md:text-base uppercase tracking-wider text-cafef">Hệ sinh thái Logistics<br>& Thương mại</h4></div>
+                    <div class="glass-card-eco border-blue-500/30 bg-blue-50/50"><div class="text-4xl mb-4">📈</div><h4 class="font-bold text-sm md:text-base uppercase tracking-wider text-blue-700">Động lực tăng trưởng<br>vùng</h4></div>
+                </div>
+            </div>
+            <div class="absolute bottom-8 right-10 finale-reveal hidden md:block text-right"><p class="text-gray-900"><span class="font-sans text-[11px] font-semibold text-gray-400 tracking-[0.1em] uppercase mr-2">Tác giả:</span><span class="font-serif text-lg font-bold italic">Văn Đoan</span></p></div>
+            <div class="absolute bottom-6 w-full text-center finale-reveal md:hidden"><p class="text-gray-900"><span class="font-sans text-[10px] font-semibold text-gray-400 tracking-[0.1em] uppercase mr-1">Tác giả:</span><span class="font-serif text-base font-bold italic">Văn Đoan</span></p></div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener("DOMContentLoaded", () => {
+            gsap.registerPlugin(ScrollTrigger, ScrollToPlugin);
+
+            // ==================== 1. TIMELINE SCRIPT ====================
+            (() => {
+                const track = document.getElementById("horizontal-track");
+                const panels = gsap.utils.toArray("#scrolly-container-1 .panel:not(:last-child)");
+                const dotsContainer = document.getElementById("dots-container");
+                
+                panels.forEach((panel, i) => {
+                    const year = panel.getAttribute('data-year');
+                    if (year) {
+                        const dotWrapper = document.createElement('div');
+                        dotWrapper.className = 'relative z-10 flex flex-col items-center justify-center';
+                        const dot = document.createElement('div');
+                        dot.className = 'dot'; dot.setAttribute('data-index', i);
+                        const label = document.createElement('span');
+                        label.className = 'nav-label'; label.innerText = year;
+                        dot.appendChild(label); dotWrapper.appendChild(dot); dotsContainer.appendChild(dotWrapper);
+                        
+                        dot.addEventListener('click', () => {
+                            const totalScroll = track.scrollWidth - window.innerWidth;
+                            const scrollAmount = (panel.offsetLeft / (track.scrollWidth - window.innerWidth)) * totalScroll;
+                            gsap.to(window, { scrollTo: { y: scrollAmount, autoKill: false }, duration: 1.5, ease: "power3.inOut" });
+                        });
+                    } else if(i === 0) {
+                         const dotWrapper = document.createElement('div');
+                         dotWrapper.className = 'opacity-0 w-2 h-2'; dotsContainer.appendChild(dotWrapper);
+                    }
+                });
+                const dots = gsap.utils.toArray("#scrolly-container-1 .dot");
+                const mainScrollTween = gsap.to(track, { x: () => -(track.scrollWidth - window.innerWidth), ease: "none" });
+
+                ScrollTrigger.create({ trigger: "#scrolly-container-1", start: "top top", end: () => `+=${track.scrollWidth - window.innerWidth}`, pin: true, animation: mainScrollTween, scrub: 1, invalidateOnRefresh: true });
+                gsap.to("#progress-line", { width: "100%", ease: "none", scrollTrigger: { trigger: "#scrolly-container-1", start: "top top", end: () => `+=${track.scrollWidth - window.innerWidth}`, scrub: true, invalidateOnRefresh: true } });
+
+                function startCounter(el, isFloat) {
+                    if (el.classList.contains('counted')) return;
+                    const target = parseFloat(el.getAttribute('data-target'));
+                    const obj = { val: 0 };
+                    gsap.to(obj, { val: target, duration: 2.5, ease: "power3.out", onUpdate: () => { el.innerHTML = isFloat ? obj.val.toFixed(1) : Math.round(obj.val); }, onComplete: () => el.classList.add('counted') });
+                }
+
+                panels.forEach((panel, i) => {
+                    const reveals = panel.querySelectorAll('.reveal-item');
+                    const img = panel.querySelector('.reveal-img');
+                    const counters = panel.querySelectorAll('.counter');
+                    const floatCounters = panel.querySelectorAll('.counter-float');
+                    const theme = panel.getAttribute('data-theme');
+                    const dotIndex = panel.getAttribute('data-year') ? i - 1 : -1;
+                    const container = document.getElementById('scrolly-container-1');
+
+                    ScrollTrigger.create({
+                        trigger: panel, containerAnimation: mainScrollTween, start: "left center", end: "right center",
+                        onEnter: () => {
+                            if(reveals.length > 0) gsap.to(reveals, { y: 0, opacity: 1, duration: 1, stagger: 0.15, ease: "power3.out", overwrite: "auto" });
+                            if(img) gsap.to(img, { scale: 1, opacity: 1, duration: 1.5, ease: "power2.out", overwrite: "auto" });
+                            counters.forEach(c => startCounter(c, false));
+                            floatCounters.forEach(c => startCounter(c, true));
+                            if(dotIndex >= 0 && dots[dotIndex]) { dots.forEach(d => d.classList.remove('active')); dots[dotIndex].classList.add('active'); }
+                            if(theme === 'dark') container.classList.add('dark-theme'); else container.classList.remove('dark-theme');
+                        },
+                        onEnterBack: () => {
+                            if(dotIndex >= 0 && dots[dotIndex]) { dots.forEach(d => d.classList.remove('active')); dots[dotIndex].classList.add('active'); }
+                            if(theme === 'dark') container.classList.add('dark-theme'); else container.classList.remove('dark-theme');
+                        }
+                    });
+                });
+            })();
+
+            // ==================== 2. MAP SCRIPT ====================
+            (() => {
+                const airportsData = [
+                    { name: "Cảng HKQT Cao Bằng", type: "intl", scale: "4E", prov: "Cao Bằng", cap: "2", area: "500", cost: "488", coords: [106.25, 22.65] },
+                    { name: "Cảng HKQT Nội Bài", type: "intl", scale: "4F", prov: "Hà Nội", cap: "50", area: "1.500,00", cost: "—", coords: [105.80, 21.22] },
+                    { name: "Cảng HK thứ 2 vùng Thủ đô", type: "intl", scale: "4E", prov: "Hà Nội", cap: "50", area: "1.500,00", cost: "—", coords: [105.95, 20.75] },
+                    { name: "Cảng HKQT Gia Bình", type: "intl", scale: "4F", prov: "Bắc Ninh", cap: "50", area: "1.960,00", cost: "52.700", coords: [106.18, 21.05] },
+                    { name: "Cảng HKQT Vân Đồn", type: "intl", scale: "4E", prov: "Quảng Ninh", cap: "20", area: "488,89", cost: "25.046", coords: [107.41, 21.11] },
+                    { name: "Cảng HKQT Cát Bi", type: "intl", scale: "4E", prov: "Hải Phòng", cap: "18", area: "490,61", cost: "27.479", coords: [106.72, 20.81] },
+                    { name: "Cảng HKQT Ninh Bình", type: "intl", scale: "4E", prov: "Ninh Bình", cap: "5", area: "400", cost: "—", coords: [105.95, 20.20] },
+                    { name: "Cảng HKQT Thọ Xuân", type: "intl", scale: "4E", prov: "Thanh Hóa", cap: "7", area: "1.092,53", cost: "32.545", coords: [105.46, 19.90] },
+                    { name: "Cảng HKQT Vinh", type: "intl", scale: "4E", prov: "Nghệ An", cap: "10", area: "543,53", cost: "14.887", coords: [104.9, 19.3] },
+                    { name: "Cảng HKQT Phú Bài", type: "intl", scale: "4E", prov: "Thành phố Huế", cap: "12", area: "527", cost: "12.927", coords: [107.70, 16.39] },
+                    { name: "Cảng HKQT Đà Nẵng", type: "intl", scale: "4E", prov: "Đà Nẵng", cap: "20", area: "806,62", cost: "—", coords: [108.19, 16.04] },
+                    { name: "Cảng HKQT Chu Lai", type: "intl", scale: "4F", prov: "Đà Nẵng", cap: "30", area: "2.097,02", cost: "55.027", coords: [108.70, 15.40] },
+                    { name: "Cảng HKQT Vân Phong", type: "intl", scale: "4E", prov: "Khánh Hòa", cap: "2,5", area: "497,1", cost: "—", coords: [109.18, 12.65] },
+                    { name: "Cảng HKQT Cam Ranh", type: "intl", scale: "4E", prov: "Khánh Hòa", cap: "36", area: "628,41", cost: "15.065", coords: [109.21, 11.99] },
+                    { name: "Cảng HKQT Liên Khương", type: "intl", scale: "4E", prov: "Lâm Đồng", cap: "7", area: "340,84", cost: "15.635", coords: [108.37, 11.75] },
+                    { name: "Cảng HKQT Long Thành", type: "intl", scale: "4F", prov: "Đồng Nai", cap: "100", area: "5.000,00", cost: "230.000", coords: [107.35, 11.0] },
+                    { name: "Cảng HKQT Tân Sơn Nhất", type: "intl", scale: "4E", prov: "Thành phố Hồ Chí Minh", cap: "50", area: "617,07", cost: "—", coords: [106.65, 10.81] },
+                    { name: "Cảng HKQT Côn Đảo", type: "intl", scale: "4E", prov: "Thành phố Hồ Chí Minh", cap: "5", area: "311", cost: "35.541", coords: [106.63, 8.73] }, 
+                    { name: "Cảng HKQT Cần Thơ", type: "intl", scale: "4E", prov: "Cần Thơ", cap: "4,5", area: "438,42", cost: "6.022", coords: [105.71, 10.08] },
+                    { name: "Cảng HKQT Phú Quốc", type: "intl", scale: "4E", prov: "An Giang", cap: "18", area: "1.050,10", cost: "25.166", coords: [103.99, 10.17] }, 
+                    { name: "Cảng HK Lai Châu", type: "dom", scale: "4C", prov: "Lai Châu", cap: "1,5", area: "171,7", cost: "347", coords: [103.40, 22.35] },
+                    { name: "Cảng HK Điện Biên", type: "dom", scale: "3C", prov: "Điện Biên", cap: "3", area: "201,39", cost: "980", coords: [103.00, 21.39] },
+                    { name: "Cảng HK Sa Pa", type: "dom", scale: "4C", prov: "Lào Cai", cap: "5", area: "376,69", cost: "1.845", coords: [104.05, 22.25] },
+                    { name: "Cảng HK Nà Sản", type: "dom", scale: "4C", prov: "Sơn La", cap: "2", area: "544,29", cost: "1.257", coords: [104.03, 21.21] },
+                    { name: "Cảng HK Bạch Long Vĩ", type: "dom", scale: "4C", prov: "Hải Phòng", cap: "0,5", area: "200", cost: "—", coords: [107.72, 20.13] }, 
+                    { name: "Cảng HK Đồng Hới", type: "dom", scale: "4C", prov: "Quảng Trị", cap: "5", area: "233,36", cost: "1.845", coords: [106.59, 17.51] },
+                    { name: "Cảng HK Quảng Trị", type: "dom", scale: "4E", prov: "Quảng Trị", cap: "2", area: "354,88", cost: "2.909", coords: [107.05, 16.85] },
+                    { name: "Cảng HK Pleiku", type: "dom", scale: "4C", prov: "Gia Lai", cap: "5", area: "383,68", cost: "2.420", coords: [108.01, 14.00] },
+                    { name: "Cảng HK Phù Cát", type: "dom", scale: "4E", prov: "Gia Lai", cap: "7", area: "1042,64", cost: "6.308", coords: [109.04, 13.95] },
+                    { name: "Cảng HK Tuy Hòa", type: "dom", scale: "4C", prov: "Đắk Lắk", cap: "5", area: "672,74", cost: "5.900", coords: [109.32, 13.04] },
+                    { name: "Cảng HK Buôn Ma Thuột", type: "dom", scale: "4C", prov: "Đắk Lắk", cap: "7", area: "511,92", cost: "10.862", coords: [108.11, 12.66] },
+                    { name: "Cảng HK Măng Đen", type: "dom", scale: "4C", prov: "Quảng Ngãi", cap: "2,5", area: "350", cost: "—", coords: [108.25, 14.60] },
+                    { name: "Cảng HK Thành Sơn", type: "dom", scale: "4C", prov: "Khánh Hòa", cap: "3", area: "2.094,49", cost: "1.554", coords: [108.95, 11.62] },
+                    { name: "Cảng HK Phan Thiết", type: "dom", scale: "4E", prov: "Lâm Đồng", cap: "3", area: "835,56", cost: "—", coords: [108.15, 10.95] },
+                    { name: "Cảng HK Rạch Giá", type: "dom", scale: "4C", prov: "An Giang", cap: "1", area: "200,1", cost: "599", coords: [105.13, 9.95] },
+                    { name: "Cảng HK Thổ Chu", type: "dom", scale: "4C", prov: "An Giang", cap: "1", area: "234,06", cost: "350", coords: [103.48, 9.30] }, 
+                    { name: "Cảng HK Cà Mau", type: "dom", scale: "4C", prov: "Cà Mau", cap: "3", area: "244,43", cost: "801", coords: [105.17, 9.17] }
+                ];
+                function normalizeStr(str) { if (!str) return ""; return str.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+                const mergeGroups = [ { target: "Lào Cai", keys: ["laocai", "yenbai"] }, { target: "Thái Nguyên", keys: ["thainguyen", "backan", "baccan"] }, { target: "Phú Thọ", keys: ["phutho", "vinhphuc", "hoabinh"] }, { target: "Bắc Ninh", keys: ["bacninh", "bacgiang"] }, { target: "Hưng Yên", keys: ["hungyen", "thaibinh"] }, { target: "Hải Phòng", keys: ["haiphong", "haiduong"] }, { target: "Ninh Bình", keys: ["ninhbinh", "hanam", "namdinh"] }, { target: "Quảng Trị", keys: ["quangtri", "quangbinh"] }, { target: "Đà Nẵng", keys: ["danang", "quangnam"] }, { target: "Quảng Ngãi", keys: ["quangngai", "kontum"] }, { target: "Gia Lai", keys: ["gialai", "binhdinh"] }, { target: "Khánh Hòa", keys: ["khanhhoa", "ninhthuan"] }, { target: "Lâm Đồng", keys: ["lamdong", "daknong", "dacnong", "binhthuan"] }, { target: "Đắk Lắk", keys: ["daklak", "daclac", "phuyen"] }, { target: "TP Hồ Chí Minh", keys: ["hochiminh", "binhduong", "baria", "vungtau"] }, { target: "Đồng Nai", keys: ["dongnai", "binhphuoc"] }, { target: "Tây Ninh", keys: ["tayninh", "longan"] }, { target: "Cần Thơ", keys: ["cantho", "haugiang", "soctrang"] }, { target: "Vĩnh Long", keys: ["vinhlong", "bentre", "travinh"] }, { target: "Đồng Tháp", keys: ["dongthap", "tiengiang"] }, { target: "Cà Mau", keys: ["camau", "baclieu"] }, { target: "An Giang", keys: ["angiang", "kiengiang"] } ];
+
+                let mapGeojsonData = null;
+                const geojsonUrl = 'https://raw.githubusercontent.com/TungTh/tungth.github.io/master/data/vn-provinces.json';
+
+                function renderMap() {
+                    const container = document.getElementById('map-container');
+                    container.innerHTML = '';
+                    let width = container.clientWidth; let height = container.clientHeight;
+                    const svg = d3.select("#map-container").append("svg").attr("width", width).attr("height", height);
+                    const g = svg.append("g");
+                    const projection = d3.geoMercator(); const path = d3.geoPath().projection(projection);
+
+                    if(!mapGeojsonData) return;
+
+                    mapGeojsonData.features.forEach(d => {
+                        let cleanName = normalizeStr(d.properties.Name || d.properties.ten_tinh);
+                        let targetName = d.properties.Name || d.properties.ten_tinh;
+                        for (let rule of mergeGroups) { if (rule.keys.some(k => cleanName.includes(k))) { targetName = rule.target; break; } }
+                        d.properties.targetName = targetName;
+                    });
+                    const topology = topojson.topology({ mapData: mapGeojsonData });
+                    const geometriesByProvince = {};
+                    topology.objects.mapData.geometries.forEach(geom => {
+                        const pName = geom.properties.targetName;
+                        if (!geometriesByProvince[pName]) geometriesByProvince[pName] = [];
+                        geometriesByProvince[pName].push(geom);
+                    });
+                    const mergedFeatures = { type: "FeatureCollection", features: [] };
+                    for (let provinceName in geometriesByProvince) {
+                        const mergedGeometry = topojson.merge(topology, geometriesByProvince[provinceName]);
+                        mergedFeatures.features.push({ type: "Feature", properties: { name: provinceName }, geometry: mergedGeometry });
+                    }
+                    
+                    if(window.innerWidth <= 768) {
+                        projection.fitExtent([[10, 10], [width - 10, height - 300]], mergedFeatures);
+                    } else {
+                        projection.fitExtent([[20, 20], [width - 350, height - 20]], mergedFeatures);
+                    }
+
+                    g.selectAll("path").data(mergedFeatures.features).enter().append("path").attr("d", path).attr("class", "province-path");
+                    const islands = [ { name: "QĐ. Hoàng Sa", coords: [111.9, 16.5] }, { name: "QĐ. Trường Sa", coords: [113.8, 10.0] } ];
+                    g.selectAll(".island-label").data(islands).enter().append("text").attr("class", "island-label").attr("x", d => projection(d.coords)[0]).attr("y", d => projection(d.coords)[1]).attr("text-anchor", "middle").text(d => d.name);
+
+                    airportsData.sort((a, b) => b.coords[1] - a.coords[1]);
+                    const airportGroups = g.selectAll(".airport").data(airportsData).enter().append("g")
+                        .attr("class", d => `airport ${d.type === 'intl' ? 'radar-intl' : 'radar-dom'}`)
+                        .attr("transform", d => `translate(${projection(d.coords)[0]}, ${projection(d.coords)[1]})`).style("opacity", 0);
+                    airportGroups.append("circle").attr("class", "ring ring-1").attr("cx", 0).attr("cy", 0).attr("r", d => d.type === 'intl' ? 10 : 7);
+                    airportGroups.append("circle").attr("class", "ring ring-2").attr("cx", 0).attr("cy", 0).attr("r", d => d.type === 'intl' ? 10 : 7);
+                    airportGroups.append("circle").attr("class", "core marker-shape").attr("cx", 0).attr("cy", 0).attr("r", d => d.type === 'intl' ? 6 : 4);
+                    airportGroups.transition().delay((d, i) => i * 40).duration(800).style("opacity", 1);
+
+                    const infoPlaceholder = document.getElementById('info-placeholder');
+                    const infoContent = document.getElementById('info-content');
+                    airportGroups.on("click", function(event, d) {
+                        document.getElementById('p-title').innerText = d.name;
+                        const typeEl = document.getElementById('p-type');
+                        typeEl.innerText = d.type === 'intl' ? 'Quốc Tế' : 'Nội Địa'; typeEl.className = `badge ${d.type}`;
+                        document.getElementById('p-prov').innerText = d.prov; document.getElementById('p-scale').innerText = d.scale;
+                        document.getElementById('p-cap').innerText = d.cap; document.getElementById('p-area').innerText = d.area;
+                        document.getElementById('p-cost').innerText = d.cost;
+                        infoPlaceholder.style.display = 'none'; infoContent.style.display = 'block';
+                    });
+                }
+                
+                d3.json(geojsonUrl).then(function(geojsonData) { mapGeojsonData = geojsonData; renderMap(); });
+                window.addEventListener('resize', () => {
+                    clearTimeout(window.resizeTimerMap);
+                    window.resizeTimerMap = setTimeout(() => { if(mapGeojsonData) renderMap(); }, 300);
+                });
+            })();
+
+            // ==================== 3. LONG THANH SCRIPT ====================
+            (() => {
+                const ltSection = document.getElementById('long-thanh-section');
+                const ltBg = document.getElementById('lt-bg');
+                const ltBlocks = gsap.utils.toArray('.lt-block');
+                const ltDots = gsap.utils.toArray('.lt-dot');
+                const totalBlocks = ltBlocks.length;
+
+                const ltTl = gsap.timeline({
+                    scrollTrigger: {
+                        trigger: ltSection, start: "top top", end: "+=8000", pin: true, scrub: 1,
+                        onUpdate: (self) => {
+                            const progress = self.progress;
+                            const scale = 1 + (progress * 0.35); const yMove = progress * 15; const xMove = progress * -8;
+                            gsap.set(ltBg, { scale: scale, yPercent: yMove, xPercent: xMove });
+                            let activeIndex = Math.floor(progress * totalBlocks);
+                            if (activeIndex >= totalBlocks) activeIndex = totalBlocks - 1;
+                            ltDots.forEach((dot, i) => { if (i === activeIndex) dot.classList.add('active'); else dot.classList.remove('active'); });
+                        }
+                    }
+                });
+
+                ltBlocks.forEach((block, index) => {
+                    if (index > 0) {
+                        ltTl.to(ltBlocks[index - 1], { opacity: 0, y: -100, scale: 0.95, duration: 1, ease: "power2.inOut" }, `step${index}`)
+                            .fromTo(block, { opacity: 0, y: 100, scale: 1.05 }, { opacity: 1, y: 0, scale: 1, duration: 1, ease: "power2.out" }, `step${index}`);
+                    } else {
+                        ltTl.to(block, { opacity: 0, y: -100, scale: 0.95, duration: 1, ease: "power2.inOut" }, "step1");
+                        ltTl.to(ltBg, { opacity: 0, duration: 1, ease: "power2.inOut" }, "step1");
+                    }
+                    if (index === 5) {
+                        const counterObj = { val: 0 }; const counterEl = document.getElementById('lt-counter');
+                        ltTl.to(counterObj, { val: 100, duration: 1.2, ease: "power1.out", onUpdate: () => { counterEl.innerHTML = Math.round(counterObj.val); } }, `step${index}`);
+                    }
+                });
+            })();
+
+            // ==================== 4. GIA BINH SCRIPT ====================
+            (() => {
+                const heroTl = gsap.timeline({ scrollTrigger: { trigger: "#hero-intro", start: "top top", end: "bottom top", scrub: 1 } });
+                heroTl.to("#hero-title-box", { scale: 0.5, y: -200, opacity: 0, duration: 1 });
+
+                const steps = gsap.utils.toArray('.step');
+                const visualLayers = document.querySelectorAll('.visual-layer');
+
+                steps.forEach((step, index) => {
+                    ScrollTrigger.create({ trigger: step, start: "top 60%", end: "bottom 40%", onEnter: () => activateLayer(index), onEnterBack: () => activateLayer(index) });
+                });
+
+                function activateLayer(activeIndex) {
+                    steps.forEach((s, i) => { s.classList.toggle('active', i === activeIndex); });
+                    visualLayers.forEach((layer, i) => { layer.classList.toggle('active', i === activeIndex); });
+                    if (activeIndex === 0) {
+                        gsap.fromTo(".v1-node", { scale: 0, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.5, stagger: 0.1, ease: "back.out(1.7)", overwrite: "auto" });
+                        gsap.fromTo(".v1-path", { strokeDashoffset: 1000 }, { strokeDashoffset: 0, duration: 1, stagger: 0.1, overwrite: "auto" });
+                    }
+                    else if (activeIndex === 1) {
+                        gsap.fromTo(".v2-item", { y: 20, opacity: 0 }, { y: 0, opacity: 1, duration: 0.4, stagger: 0.1, ease: "power2.out", overwrite: "auto" });
+                        gsap.fromTo(".v2-stat", { scale: 0.5, opacity: 0 }, { scale: 1, opacity: 1, duration: 0.6, delay: 0.5, ease: "elastic.out(1, 0.5)", overwrite: "auto" });
+                    }
+                    else if (activeIndex === 3) {
+                        gsap.fromTo("#v4-ring1", { scale: 0, rotation: -90 }, { scale: 1, rotation: 0, duration: 1, ease: "power3.out", overwrite: "auto" });
+                        gsap.fromTo("#v4-ring2", { scale: 0, rotation: 90 }, { scale: 1, rotation: 0, duration: 1, delay: 0.2, ease: "power3.out", overwrite: "auto" });
+                        gsap.fromTo("#v4-ring3", { scale: 0, rotation: -180 }, { scale: 1, rotation: 0, duration: 1, delay: 0.4, ease: "power3.out", overwrite: "auto" });
+                    }
+                    else if (activeIndex === 4) {
+                        const layers = gsap.utils.toArray('.v5-layer');
+                        gsap.to(layers[0], { opacity: 1, y: 0, duration: 0.5, overwrite: "auto" });
+                        gsap.fromTo(layers[1], { opacity: 0, y: 50 }, { opacity: 1, y: -40, duration: 0.8, delay: 0.3, ease: "power2.out", overwrite: "auto" });
+                        gsap.fromTo(layers[2], { opacity: 0, y: 50 }, { opacity: 1, y: -80, duration: 0.8, delay: 0.6, ease: "power2.out", overwrite: "auto" });
+                    }
+                }
+
+                gsap.to("#v3-carousel", {
+                    x: () => -(document.getElementById('v3-carousel').scrollWidth - window.innerWidth * 0.6 + 100), ease: "none",
+                    scrollTrigger: { trigger: steps[2], start: "top center", end: "bottom center", scrub: true }
+                });
+
+                const finLines = gsap.utils.toArray(".fin-line");
+                const finaleTl = gsap.timeline({ scrollTrigger: { trigger: "#finale-trigger", start: "top top", end: "+=300%", pin: true, scrub: 1 } });
+                finaleTl.to("#finale-bg-grid", { scale: 0.5, opacity: 0.5, duration: 1 }, 0);
+                finLines.forEach((line, i) => {
+                    if (i > 0) { finaleTl.to(finLines[i-1], { display: 'none', opacity: 0, duration: 0.1 }).to(line, { display: 'block', opacity: 1, duration: 0.5 }, "+=0.1"); }
+                });
+                finaleTl.to("#finale-white", { opacity: 1, pointerEvents: 'auto', duration: 1 }, "+=0.5")
+                        .fromTo(".finale-reveal", { y: 40, opacity: 0 }, { y: 0, opacity: 1, duration: 0.8, stagger: 0.2 }, "+=0.2");
+                
+                activateLayer(0);
+            })();
+
+            // Global refresh for all ScrollTriggers after DOM settles
+            setTimeout(() => { ScrollTrigger.refresh(); }, 500);
+        });
+    </script>
+</body>
+</html>
